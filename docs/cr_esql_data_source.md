@@ -20,6 +20,8 @@ reference.
 Credentials belong in `settings` and are sent to Elasticsearch verbatim. Prefer a
 keyless authentication method where the deployment supports one, so that secrets
 do not have to be written into the resource body.
+For `s3`, set `auth` to `managed_identity` to use the node's instance role (requires the
+`esql.external.managed_identity.enabled` cluster setting) or to `anonymous` for public buckets.
 
 ## Fields
 
@@ -44,7 +46,7 @@ spec:
       "type": "s3",
       "description": "Production S3 logs bucket",
       "settings": {
-        "region": "us-east-1"
+        "auth": "managed_identity"
       }
     }
 ```

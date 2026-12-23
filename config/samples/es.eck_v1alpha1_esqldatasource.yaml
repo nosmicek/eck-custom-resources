@@ -10,6 +10,6 @@ spec:
       "type": "s3",
       "description": "ES|QL data source sample",
       "settings": {
-        "region": "us-east-1"
+        "auth": "anonymous"
       }
     }

@@ -3,8 +3,8 @@ module github.com/xco-sk/eck-custom-resources
 go 1.26.0
 
 require (
-	github.com/elastic/elastic-transport-go/v8 v8.9.0
-	github.com/elastic/go-elasticsearch/v9 v9.5.2
+	github.com/elastic/elastic-transport-go/v8 v8.11.0
+	github.com/elastic/go-elasticsearch/v9 v9.6.0
 	github.com/onsi/ginkgo v1.16.5
 	github.com/onsi/gomega v1.39.0
 	k8s.io/api v0.37.0
