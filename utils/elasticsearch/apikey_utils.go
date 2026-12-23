@@ -5,8 +5,8 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io/ioutil"
 	"strings"
 
 	"github.com/elastic/go-elasticsearch/v9"
@@ -104,36 +104,43 @@ func invalidateApikey(esClient *elasticsearch.Client, request invalidateApikeyRe
 	return ctrl.Result{}, nil
 }
 
+// CreateApikey creates the key once. Every create call yields a new key, even under the
+// same name, so nothing is created while the generated secret already holds one.
 func CreateApikey(cli client.Client, ctx context.Context, esClient *elasticsearch.Client, apikey v1alpha1.ElasticsearchApikey, req ctrl.Request) (ctrl.Result, error) {
-	response, err := esClient.Security.CreateAPIKey(strings.NewReader(apikey.Spec.Body))
+	var existing k8sv1.Secret
+	err := cli.Get(ctx, client.ObjectKey{Namespace: req.Namespace, Name: req.Name}, &existing)
+	if client.IgnoreNotFound(err) != nil {
+		return utils.GetRequeueResult(), err
+	}
+	if err == nil {
+		if _, ok := apikeyId(existing.Data["apikey"]); ok {
+			return ctrl.Result{}, nil
+		}
+		return utils.GetRequeueResult(), fmt.Errorf("secret %q already exists and does not hold an API key", req.Name)
+	}
 
+	response, err := esClient.Security.CreateAPIKey(strings.NewReader(apikey.Spec.Body))
 	if err != nil || response.IsError() {
 		return utils.GetRequeueResult(), GetClientErrorOrResponseError(err, response)
 	}
-
 	defer response.Body.Close()
-	body, err := ioutil.ReadAll(response.Body)
-	if err != nil {
+
+	var created struct {
+		Id      string `json:"id"`
+		Encoded string `json:"encoded"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&created); err != nil {
 		return utils.GetRequeueResult(), err
-	}
-
-	var responseMap map[string]interface{}
-	errs := json.Unmarshal([]byte(body), &responseMap)
-	if err != nil {
-		return utils.GetRequeueResult(), errs
-	}
-
-	apikeyEncoded, ok := responseMap["encoded"].(string)
-	if !ok {
-		fmt.Println("ApikeyEncoded's value conversion failed")
 	}
 
 	data := map[string][]byte{
-		"apikey": []byte(apikeyEncoded),
+		"apikey": []byte(created.Encoded),
 	}
 
 	if err := CreateApikeySecret(cli, ctx, req.Namespace, req.Name, data); err != nil {
-		return utils.GetRequeueResult(), err
+		// The key's value is lost without the secret and the retry creates another one.
+		_, invalidateErr := invalidateApikey(esClient, invalidateApikeyRequest{Ids: []string{created.Id}})
+		return utils.GetRequeueResult(), errors.Join(err, invalidateErr)
 	}
 
 	return ctrl.Result{}, nil

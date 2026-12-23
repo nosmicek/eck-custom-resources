@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/elastic/go-elasticsearch/v9"
@@ -131,5 +132,74 @@ func TestDeleteApikeySecretLookupFailure(t *testing.T) {
 	}
 	if called {
 		t.Error("Elasticsearch must not be called when the secret lookup fails")
+	}
+}
+
+func TestCreateApikey(t *testing.T) {
+	encoded := base64.StdEncoding.EncodeToString([]byte("key-id:key-secret"))
+	secretsDenied := interceptor.Funcs{
+		Create: func(_ context.Context, _ client.WithWatch, o client.Object, _ ...client.CreateOption) error {
+			return apierrors.NewForbidden(schema.GroupResource{Resource: "secrets"}, o.GetName(), errors.New("rbac denied"))
+		},
+	}
+
+	cases := []struct {
+		name       string
+		secret     *k8sv1.Secret
+		funcs      interceptor.Funcs
+		wantCalls  []string
+		wantSecret string
+		wantErr    bool
+	}{
+		{name: "creates the key and the secret", wantCalls: []string{"PUT " + fullApikeyBody}, wantSecret: encoded},
+		{name: "existing key is not created again", secret: apikeySecret(encoded), wantSecret: encoded},
+		{name: "foreign secret blocks creation", secret: apikeySecret("something else"), wantSecret: "something else", wantErr: true},
+		{name: "key is invalidated when the secret cannot be stored", funcs: secretsDenied, wantCalls: []string{"PUT " + fullApikeyBody, "DELETE " + byId}, wantErr: true},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var calls []string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				calls = append(calls, r.Method+" "+string(body))
+				w.Header().Set("X-Elastic-Product", "Elasticsearch")
+				w.Header().Set("Content-Type", "application/json")
+				if r.Method == http.MethodDelete {
+					_, _ = io.WriteString(w, invalidatedOk)
+					return
+				}
+				_, _ = io.WriteString(w, `{"id":"key-id","name":"my-key","api_key":"key-secret","encoded":"`+encoded+`"}`)
+			}))
+			defer server.Close()
+			esClient, err := elasticsearch.NewClient(elasticsearch.Config{Addresses: []string{server.URL}})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			builder := fake.NewClientBuilder().WithScheme(scheme.Scheme).WithInterceptorFuncs(c.funcs)
+			if c.secret != nil {
+				builder = builder.WithObjects(c.secret)
+			}
+			cli := builder.Build()
+
+			req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "default", Name: "my-resource"}}
+			apikey := v1alpha1.ElasticsearchApikey{Spec: v1alpha1.ElasticsearchApikeySpec{Body: fullApikeyBody}}
+			_, err = CreateApikey(cli, context.Background(), esClient, apikey, req)
+
+			if (err != nil) != c.wantErr {
+				t.Fatalf("wantErr %v, got %v", c.wantErr, err)
+			}
+			if !slices.Equal(calls, c.wantCalls) {
+				t.Errorf("expected calls %q, got %q", c.wantCalls, calls)
+			}
+			var secret k8sv1.Secret
+			if err := cli.Get(context.Background(), req.NamespacedName, &secret); client.IgnoreNotFound(err) != nil {
+				t.Fatal(err)
+			}
+			if got := string(secret.Data["apikey"]); got != c.wantSecret {
+				t.Errorf("expected secret value %q, got %q", c.wantSecret, got)
+			}
+		})
 	}
 }
