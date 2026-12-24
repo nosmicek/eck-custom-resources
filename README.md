@@ -18,6 +18,13 @@ Currently supported resources:
   - [Role](docs/cr_role.md)
   - [API key](docs/cr_apikey.md)
   - [Component template](docs/cr_component_template.md)
+  - [Inference endpoint](docs/cr_inference_endpoint.md)
+  - [Synonyms set](docs/cr_synonyms_set.md)
+  - [Query ruleset](docs/cr_query_ruleset.md)
+  - [Search application](docs/cr_search_application.md)
+  - [ES|QL view](docs/cr_esql_view.md)
+  - [ES|QL dataset](docs/cr_esql_dataset.md)
+  - [ES|QL data source](docs/cr_esql_data_source.md)
 - For Kibana:
   - [Kibana Instance](docs/cr_kibana_instance.md)
   - [Space](docs/cr_space.md)
@@ -75,6 +82,15 @@ kubectl patch <kind> <name> --type=merge -p '{"metadata":{"finalizers":[]}}'
 ```
 
 ## Upgrade guide
+
+### New CRDs
+Helm does not upgrade CRDs. The Elasticsearch 9.x resources (inference endpoint, synonyms set, query ruleset,
+search application and ES|QL view, dataset and data source) need their CRDs applied from a checkout of the released tag:
+```
+kubectl apply --server-side -f config/crd/bases/
+```
+The ES|QL view, dataset and data source resources require Elasticsearch 9.2 or
+newer; the remaining resources work on any Elasticsearch 9.x.
 
 ### From 0.7.0 to 0.7.1
 Existing `ComponentTemplate` CRD was fixed. To apply the CRD, run:
