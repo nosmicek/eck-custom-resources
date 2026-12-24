@@ -513,4 +513,48 @@ rules:
   - kibanainstances/status
   verbs:
   - get
+- apiGroups:
+  - es.eck.github.com
+  resources:
+  - esqldatasets
+  - esqldatasources
+  - esqlviews
+  - inferenceendpoints
+  - queryrulesets
+  - searchapplications
+  - synonymssets
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - es.eck.github.com
+  resources:
+  - esqldatasets/finalizers
+  - esqldatasources/finalizers
+  - esqlviews/finalizers
+  - inferenceendpoints/finalizers
+  - queryrulesets/finalizers
+  - searchapplications/finalizers
+  - synonymssets/finalizers
+  verbs:
+  - update
+- apiGroups:
+  - es.eck.github.com
+  resources:
+  - esqldatasets/status
+  - esqldatasources/status
+  - esqlviews/status
+  - inferenceendpoints/status
+  - queryrulesets/status
+  - searchapplications/status
+  - synonymssets/status
+  verbs:
+  - get
+  - patch
+  - update
 {{- end }}
