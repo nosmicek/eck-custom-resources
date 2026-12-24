@@ -19,40 +19,6 @@ entries:
     - https://github.com/nosmicek/eck-custom-resources/releases/download/v1.0.0/eck-custom-resources-operator-1.0.0.tgz
     version: 1.0.0
   - apiVersion: v2
-    appVersion: 0.9.0-nosmo.1
-    created: "2026-12-24T11:30:34.477886799Z"
-    description: Helm chart for eck-custom-resources operator
-    digest: 546824465f9eafce8137c8e708543993235368acb4d0936381f42b06d2c6b95d
-    home: https://github.com/xco-sk/eck-custom-resources
-    maintainers:
-    - email: marek@xco.sk
-      name: Marek Hornak
-      url: https://github.com/xco-sk
-    name: eck-custom-resources-operator
-    sources:
-    - https://github.com/xco-sk/eck-custom-resources
-    type: application
-    urls:
-    - https://github.com/nosmicek/eck-custom-resources/releases/download/v0.9.0-nosmo.1/eck-custom-resources-operator-0.9.0-nosmo.1.tgz
-    version: 0.9.0-nosmo.1
-  - apiVersion: v2
-    appVersion: 0.8.1-nosmo.2
-    created: "2026-12-24T09:32:01.838826524Z"
-    description: Helm chart for eck-custom-resources operator
-    digest: 0a1f308dd6e8d2e9c6af49a672f65cd68d3983a51361cc665faf2dac0cab8f06
-    home: https://github.com/xco-sk/eck-custom-resources
-    maintainers:
-    - email: marek@xco.sk
-      name: Marek Hornak
-      url: https://github.com/xco-sk
-    name: eck-custom-resources-operator
-    sources:
-    - https://github.com/xco-sk/eck-custom-resources
-    type: application
-    urls:
-    - https://github.com/nosmicek/eck-custom-resources/releases/download/v0.8.1-nosmo.2/eck-custom-resources-operator-0.8.1-nosmo.2.tgz
-    version: 0.8.1-nosmo.2
-  - apiVersion: v2
     appVersion: 0.7.4
     created: "2026-03-22T07:53:18.831423341Z"
     description: Helm chart for eck-custom-resources operator
