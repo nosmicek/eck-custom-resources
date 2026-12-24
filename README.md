@@ -1,11 +1,36 @@
 # Custom resources for ECK
-[![ci](https://github.com/xco-sk/eck-custom-resources/actions/workflows/ci.yaml/badge.svg)](https://github.com/xco-sk/eck-custom-resources/actions/workflows/ci.yaml)
-[![release](https://github.com/xco-sk/eck-custom-resources/actions/workflows/release.yaml/badge.svg)](https://github.com/xco-sk/eck-custom-resources/actions/workflows/release.yaml)
+[![ci](https://github.com/nosmicek/eck-custom-resources/actions/workflows/ci.yaml/badge.svg)](https://github.com/nosmicek/eck-custom-resources/actions/workflows/ci.yaml)
+[![release](https://github.com/nosmicek/eck-custom-resources/actions/workflows/release.yaml/badge.svg)](https://github.com/nosmicek/eck-custom-resources/actions/workflows/release.yaml)
 
-Kubernetes operator that enables the installation of various resources for
-Elasticsearch and Kibana.
+Kubernetes operator that manages resources in Elasticsearch and Kibana, such as index templates, roles or dashboards.
 
-Currently supported resources: 
+> This is a fork of [xco-sk/eck-custom-resources](https://github.com/xco-sk/eck-custom-resources), based on upstream
+> [v0.8.0](https://github.com/xco-sk/eck-custom-resources/releases/tag/v0.8.0). It publishes its own chart and image with
+> changes that are not released upstream yet, listed in the [release notes](https://github.com/nosmicek/eck-custom-resources/releases).
+> The version numbers are independent of upstream.
+
+## Requirements
+- Elasticsearch and Kibana 9.x. The operator uses the Elasticsearch 9 client.
+- Elasticsearch 9.2 or newer for the ES|QL view, dataset and data source.
+- Helm 3.14 or newer for the upgrade command below.
+
+## Installation
+
+```shell
+helm repo add eck-custom-resources-nosmo https://nosmicek.github.io/eck-custom-resources/
+helm install eck-cr eck-custom-resources-nosmo/eck-custom-resources-operator
+```
+
+The configuration is described in the [chart README](charts/eck-custom-resources-operator/README.md).
+
+## Usage
+Describe the target cluster with an [Elasticsearch instance](docs/cr_elasticsearch_instance.md) or a
+[Kibana instance](docs/cr_kibana_instance.md), and reference it from the other resources by `spec.targetInstance.name`.
+Resources without `spec.targetInstance` use the cluster configured in the chart values `elasticsearch` and `kibana`.
+
+The operator then creates, updates and deletes the resource in Elasticsearch or Kibana. See the
+[samples](config/samples) and the documentation of the supported resources:
+
 - For Elasticsearch:
   - [Elasticsearch Instance](docs/cr_elasticsearch_instance.md)
   - [Index](docs/cr_index.md)
@@ -34,17 +59,6 @@ Currently supported resources:
   - [Lens](docs/cr_lens.md)
   - [Dashboard](docs/cr_dashboard.md)
   - [Data View](docs/cr_data_view.md)
-
-## Installation
-
-```shell
-# Add eck-custom-resources helm repo
-helm repo add eck-custom-resources https://xco-sk.github.io/eck-custom-resources/
-
-# Install chart
-helm install eck-cr eck-custom-resources/eck-custom-resources-operator
-```
-Configuration options are documented in [chart README file](charts/eck-custom-resources-operator/README.md)
 
 ## Resource deletion
 
@@ -81,98 +95,56 @@ permission, a resource still referenced by another - keeps the object in
 kubectl patch <kind> <name> --type=merge -p '{"metadata":{"finalizers":[]}}'
 ```
 
-## Upgrade guide
+## Upgrade
 
-### CRDs
-`helm upgrade` runs a job that updates the CRDs before the operator is upgraded. The account running Helm must be allowed
-to create the ClusterRole of this job, and the cluster must be able to pull `registry.k8s.io/kubectl` or the image set in
-`crdUpgradeJob.image`.
-
-With `crdUpgradeJob.enabled=false`, apply the CRDs before each upgrade from a checkout of the released tag. The operator
-does not run without them:
+```shell
+helm repo update
+helm upgrade eck-cr eck-custom-resources-nosmo/eck-custom-resources-operator --reset-then-reuse-values --atomic
 ```
+
+Do not use `--reuse-values`, it leaves out values that are new in the chart.
+
+Before the operator is upgraded, a job applies the CRDs packaged in the chart, because Helm itself never updates them. If
+the job fails, the upgrade stops and the previous operator keeps running. To see the reason, run
+`kubectl logs job/eck-cr-eck-custom-resources-operator-crds`.
+
+The job needs:
+
+- an account running Helm that is allowed to create ClusterRoles and ClusterRoleBindings and to grant access to CRDs
+- access to the `registry.k8s.io/kubectl` image, or to a mirror set in `crdUpgradeJob.image.repository`
+
+The CRDs are applied with `--force-conflicts`, so manual changes to them are overwritten.
+
+`helm rollback eck-cr` returns the previous operator. The CRDs and the custom resources stay as they are.
+
+### Upgrade without the job
+With `crdUpgradeJob.enabled=false`, or when the chart is not deployed with `helm upgrade`, apply the CRDs before each
+upgrade from a checkout of the released tag:
+
+```shell
 kubectl apply --server-side --force-conflicts -f config/crd/bases/
 ```
 
-The ES|QL view, dataset and data source resources require Elasticsearch 9.2 or
-newer; the inference endpoint, synonyms set, query ruleset and search application work on any Elasticsearch 9.x.
+The operator needs all of its CRDs, including those you do not use. If any is missing, it starts and reports ready, but
+exits after about two minutes.
 
-### From 0.7.0 to 0.7.1
-Existing `ComponentTemplate` CRD was fixed. To apply the CRD, run:
-```
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/v0.7.1/config/crd/bases/es.eck.github.com_componenttemplates.yaml
-```
-
-### From 0.6.0 to 0.7.0
-There is a new `ComponentTemplate` CRD present. To apply the CRD, run:
-```
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/v0.7.0/config/crd/bases/es.eck.github.com_componenttemplates.yaml
-```
-
-### From 0.5.0 to 0.6.0
-The Elasticsearch API Key support was introduced. To apply the CRD, run:
-```
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/v0.6.0/config/crd/bases/es.eck.github.com_elasticsearchapikeys.yaml
-```
-
-### From 0.4.1 to 0.5.0
-The Multi-target support was introduced. This changes is backward compatible, but in order to make use of the multi-target support
-apply the new CRDs manually:
-```
-
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/es.eck.github.com_elasticsearchinstances.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/es.eck.github.com_elasticsearchroles.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/es.eck.github.com_elasticsearchusers.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/es.eck.github.com_indexlifecyclepolicies.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/es.eck.github.com_indextemplates.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/es.eck.github.com_indices.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/es.eck.github.com_ingestpipelines.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/es.eck.github.com_snapshotlifecyclepolicies.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/es.eck.github.com_snapshotrepositories.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/kibana.eck.github.com_kibanainstances.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/kibana.eck.github.com_dashboards.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/kibana.eck.github.com_indexpatterns.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/kibana.eck.github.com_lens.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/kibana.eck.github.com_savedsearches.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/kibana.eck.github.com_spaces.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/kibana.eck.github.com_visualizations.yaml
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.5.0/config/crd/bases/kibana.eck.github.com_dataviews.yaml
-```
-
-There are 2 new CRDs, `ElasticsearchInstance` and `KibanaInstance` that allows you to deploy the target configuration for
-both Kibana and Elasticsearch. The rest of the CRDs were extended with optional `spec.targetInstance.name` field, that should reference
-the `ElasticsearchInstance`/`KibanaInstance`. If `targetInstance` field is not present, the default operator configuration (`elasticsearch` and `kibana`
-fields) is used.
-This approach should ensure the backward compatibility with previously deployed CRDs.
-See [samples](config/samples).
-
-### From 0.3.2 to 0.4.1
-There is new `DataView` CRD present. To apply the CRD, run:
-```
-kubectl apply --server-side -f https://raw.githubusercontent.com/xco-sk/eck-custom-resources/eck-custom-resources-operator-0.4.1/config/crd/bases/kibana.eck.github.com_dataviews.yaml
-```
-
+### Changes in 1.0
+- An object whose remote deletion fails stays in `Terminating` until the deletion succeeds, see
+  [Resource deletion](#resource-deletion).
+- An [API key](docs/cr_apikey.md) is created only once. Changes of `spec.body` no longer create another key, and keys
+  created by earlier updates are not removed from Elasticsearch.
 
 ## Uninstallation
-To uninstall the eck-cr from Kubernetes cluster, run:
 
 ```shell
 helm uninstall eck-cr
 ```
 
-This removes all resources related to eck-custom-resources operator. It won't remove the CRDs nor any deployed custom resource
-(e.g. Index, Index Template ...), they will remain in K8s and also in Elasticsearch.
+The CRDs and the custom resources stay in Kubernetes, and their counterparts stay in Elasticsearch and Kibana.
 
-## Working with custom resources
-After the operator is installed, you can deploy Elasticsearch/Kibana resources from the list above. The reconciler
-will take care of propagating the change to Elasticsearch or Kibana, whether it is creation of new resource, deletion
-or update. Definition of target Elasticsearch/Kibana is done using [Elasticsearch Instance](docs/cr_elasticsearch_instance.md) and 
-[Kibana Instance](docs/cr_kibana_instance.md) resources. These are then referenced (by name) from other resources through `spec.targetInstance.name` field.
-
-For detailed documentation for each resource, see [List of supported resources](docs/cr_list.md)
-
-## Help and Troubleshooting
-In case you need help or found a bug, please create an [Issue on Github](https://github.com/xco-sk/eck-custom-resources/issues).
+## Help and troubleshooting
+Report problems of this fork in [its issues](https://github.com/nosmicek/eck-custom-resources/issues), others
+[upstream](https://github.com/xco-sk/eck-custom-resources/issues).
 
 ## License
 Licensed under the Apache License, Version 2.0; see [LICENSE.md](LICENSE.md)

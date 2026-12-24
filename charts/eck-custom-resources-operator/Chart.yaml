@@ -1,6 +1,6 @@
 apiVersion: v2
 name: eck-custom-resources-operator
-description: Helm chart for eck-custom-resources operator
+description: Helm chart for eck-custom-resources operator, based on upstream 0.8.0
 home: https://github.com/xco-sk/eck-custom-resources
 sources:
   - https://github.com/xco-sk/eck-custom-resources

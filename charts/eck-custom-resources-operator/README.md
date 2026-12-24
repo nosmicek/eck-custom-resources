@@ -1,8 +1,8 @@
 # Helm chart for eck-custom-resources
 
-[![Latest release](https://img.shields.io/github/v/release/xco-sk/eck-custom-resources)](https://github.com/xco-sk/eck-custom-resources/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/nosmicek/eck-custom-resources?include_prereleases)](https://github.com/nosmicek/eck-custom-resources/releases)
 
-Helm chart for eck-custom-resources operator
+Helm chart for eck-custom-resources operator, based on upstream 0.8.0
 
 **Homepage:** <https://github.com/xco-sk/eck-custom-resources>
 
@@ -16,22 +16,8 @@ Helm chart for eck-custom-resources operator
 
 * <https://github.com/xco-sk/eck-custom-resources>
 
-## Installation
-
-```shell
-# Add eck-custom-resources helm repo
-helm repo add eck-custom-resources https://xco-sk.github.io/eck-custom-resources/
-
-# Install chart
-helm install eck-cr eck-custom-resources/eck-custom-resources-operator
-```
-
-## Uninstallation
-To uninstall the eck-cr named release from Kubernetes cluster, run:
-
-```shell
-helm uninstall eck-cr
-```
+See the [main README](../../README.md) for [installation](../../README.md#installation), [upgrade](../../README.md#upgrade)
+and [uninstallation](../../README.md#uninstallation).
 
 ## Values
 
